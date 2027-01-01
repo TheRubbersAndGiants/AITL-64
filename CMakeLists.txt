@@ -12,6 +12,7 @@ target_link_libraries(aitl64_tests PRIVATE aitl64)
 
 add_executable(aitl64_heavy_stress tests/heavy_stress.cpp)
 target_link_libraries(aitl64_heavy_stress PRIVATE aitl64)
+target_compile_options(aitl64_heavy_stress PRIVATE -O3)
 
 if(APPLE)
     target_compile_options(aitl64 PRIVATE -O3 -mcpu=native)

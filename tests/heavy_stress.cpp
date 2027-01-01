@@ -83,11 +83,11 @@ int main() {
     std::atomic<uint64_t> bad_pkts{0};
 
     std::vector<uint64_t> cursors(4);
-    for (int r = 0; r < 4; ++r) cursors[r] = aitl_shm_subscribe();
+    for (int r = 0; r < n_workers; ++r) cursors[r] = aitl_shm_subscribe();
 
     auto t_mpmc0 = Clock::now();
     std::vector<std::thread> readers;
-    for (int r = 0; r < 4; ++r) {
+    for (int r = 0; r < n_workers; ++r) {
         readers.emplace_back([&, r]() {
             uint64_t buf[256];
             uint64_t local_rx = 0;
@@ -108,7 +108,8 @@ int main() {
     }
 
     std::vector<std::thread> writers;
-    for (int w = 0; w < 4; ++w) {
+    int n_workers = std::max(1u, std::min(4u, std::thread::hardware_concurrency() / 2));
+    for (int w = 0; w < n_workers; ++w) {
         writers.emplace_back([w]() {
             uint64_t batch[64];
             for (uint64_t i = 0; i < MSGS_PER_WRITER; i += 64) {
@@ -137,7 +138,8 @@ int main() {
     std::atomic<uint64_t> vocab_mismatches{0};
     auto t_v0 = Clock::now();
     std::vector<std::thread> v_threads;
-    for (int t = 0; t < 8; ++t) {
+    int n_mint = std::max(2u, std::min(8u, std::thread::hardware_concurrency()));
+    for (int t = 0; t < n_mint; ++t) {
         v_threads.emplace_back([&]() {
             char buf[54];
             for (int k = 0; k < 2000; ++k) {
