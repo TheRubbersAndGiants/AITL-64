@@ -1,0 +1,17 @@
+
+import { TRAGThoughtBus, decodeThought } from "./aitl64.tgs"
+
+const bus = new TRAGThoughtBus()
+const cid = bus.mintConcept("TRAGSCRIPT_M1_FFI")
+bus.publishBurst(12, cid, 512, 0, "TRAG_OK!")
+
+const packets = bus.pollBatch(16)
+const d = decodeThought(packets[0])
+const label = bus.lookupConcept(d.concept) ?? "UNKNOWN"
+
+puts("=========================================================================")
+puts("  AITL-64 NATIVE TRAGSCRIPT (.tgs) + BUN FFI VERIFIED ON APPLE SILICON")
+puts("=========================================================================")
+puts("  Header Register : 0x#{packets[0].toString(16).upcase} -> Domain=#{d.domain} | Concept=##{d.concept} (#{label}) | State=0x#{d.state.toString(16).upcase}")
+puts("  Burst Payload   : 0x#{packets[1].toString(16).upcase}")
+

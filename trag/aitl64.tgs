@@ -1,0 +1,74 @@
+
+// TRAGScript (.tgs) Native FFI Binding for AITL-64 (/aitl64_bus_v50)
+// Compatible with TRAGScript v1.8.7+ on Bun (macOS Apple Silicon & Linux)
+
+export const STATE_LEARN_CONCEPT: int = 13
+export const STATE_CHAIN_NEXT: int    = 14
+export const STATE_COMMIT_FINAL: int  = 15
+
+export function encodeThought(domainId: int, conceptId: int, nuanceId: int, parentRef: int = 0, execState: int = 15): dynamic {
+  var result: dynamic = null
+  jscode {
+    result = (
+      (BigInt(domainId & 0xfff) << 0n) |
+      (BigInt(conceptId & 0xffff) << 12n) |
+      (BigInt(nuanceId & 0xfffff) << 28n) |
+      (BigInt(parentRef & 0xfff) << 48n) |
+      (BigInt(execState & 0xf) << 60n)
+    );
+  }
+  return result
+}
+
+export function decodeThought(pkt: dynamic): dynamic {
+  var out: dynamic = null
+  jscode {
+    const v = BigInt(pkt);
+    out = {
+      domain: Number((v >> 0n) & 0xfffn),
+      concept: Number((v >> 12n) & 0xffffn),
+      nuance: Number((v >> 28n) & 0xfffffn),
+      parent: Number((v >> 48n) & 0xfffn),
+      state: Number((v >> 60n) & 0xfn)
+    };
+  }
+  return out
+}
+
+export class TRAGThoughtBus {
+  var _inner: dynamic = null
+
+  constructor() {
+    jscode {
+      const mod = await import("../js/aitl64.mjs");
+      this._inner = new mod.ThoughtBus();
+    }
+  }
+
+  function publish(domainId: int, conceptId: int, nuanceId: int, parentRef: int = 0, execState: int = 15): void {
+    jscode { this._inner.publish(domainId, conceptId, nuanceId, parentRef, execState); }
+  }
+
+  function publishBurst(domainId: int, conceptId: int, nuanceId: int, parentRef: int = 0, inlineText: String = ""): void {
+    jscode { this._inner.publishBurst(domainId, conceptId, nuanceId, parentRef, inlineText); }
+  }
+
+  function pollBatch(maxCount: int = 128): dynamic {
+    var pkts: dynamic = []
+    jscode { pkts = this._inner.pollBatch(maxCount); }
+    return pkts
+  }
+
+  function mintConcept(label: String): int {
+    var cid: int = 0
+    jscode { cid = this._inner.mintConcept(label); }
+    return cid
+  }
+
+  function lookupConcept(id: int): String? {
+    var lbl: String? = null
+    jscode { lbl = this._inner.lookupConcept(id); }
+    return lbl
+  }
+}
+
