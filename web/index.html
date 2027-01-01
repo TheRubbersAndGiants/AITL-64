@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>AITL-64 Live AI Code-Patch & Binary Action Streamer</title>
+<title>AITL-64 Live AI Code-Patch, SQL & Binary Action Streamer</title>
 <style>
   body { background: #0d1117; color: #c9d1d9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 20px; }
   h1 { color: #58a6ff; font-size: 18px; margin-bottom: 12px; }
@@ -23,13 +23,13 @@
 </style>
 </head>
 <body>
-  <h1>AITL-64 Live AI Code-Patch & Binary Action Streamer (8-Byte AST Registers)</h1>
+  <h1>AITL-64 Live AI Code-Patch, SQL & Binary Action Streamer</h1>
   <div class="card" style="margin-bottom: 16px;">
     <div class="stat">
-      Registers: <span id="cnt">0</span> | Wire Bytes: <span id="bytes">0 B</span> | Savings vs Full-File Rewrite: <span id="saved">0%</span>
+      Registers: <span id="cnt">0</span> | Wire Bytes: <span id="bytes">0 B</span> | Savings vs Full-File/SQL Text: <span id="saved">0%</span>
     </div>
     <div style="margin-top: 8px;">
-      <strong>Simulate AI Surgical Code Patch (16B total vs ~280B full file):</strong>
+      <strong>Simulate AI Surgical Code Patch (16B):</strong>
       <button onclick="sendCodePatch(2, 'const n = 64')">Patch Line 2 (64-bit)</button>
       <button onclick="sendCodePatch(4, 'return x * 8')">Patch Line 4 (8x Speed)</button>
       <button onclick="sendCodePatch(6, '// AMX OK!')">Patch Line 6 (Comment)</button>
@@ -48,8 +48,12 @@
   </div>
 
 <script>
-const DOMAINS = { 12: "SYS_ARCH", 45: "NEURAL_ENGINE", 78: "ASYNC_PIPELINE", 104: "CONSENSUS_SEC", 200: "CODE_AST" };
-const CONCEPTS = { 1024: "KV_CACHE_COMPRESS", 4096: "PATCH_LINE", 8192: "ZERO_COPY_RING_BUS", 32010: "PRUNE_THINK_TOKENS", 51472: "FIX_CONCURRENCY_LEAK" };
+const DOMAINS = { 12: "SYS_ARCH", 45: "NEURAL_ENGINE", 78: "ASYNC_PIPELINE", 104: "CONSENSUS_SEC", 200: "CODE_AST", 300: "SQL_ENGINE" };
+const CONCEPTS = {
+  1024: "KV_CACHE_COMPRESS",
+  3001: "SQL_SELECT", 3002: "SQL_INSERT", 3003: "SQL_UPDATE", 3004: "SQL_DELETE", 3005: "SQL_CREATE_INDEX",
+  4096: "PATCH_LINE", 8192: "ZERO_COPY_RING_BUS", 32010: "PRUNE_THINK_TOKENS", 51472: "FIX_CONCURRENCY_LEAK"
+};
 const STATES = { 1: "HYPOTHESIZE", 2: "VERIFY_PEER", 10: "AUTO_EXECUTE", 13: "LEARN_CONCEPT", 14: "CHAIN_BURST", 15: "COMMIT_FINAL" };
 
 const codeLines = [
@@ -95,7 +99,7 @@ ws.onmessage = (ev) => {
 
     if (expectBurst) {
       const text = new TextDecoder().decode(new Uint8Array(ev.data, off, 8)).replace(/\0/g, "");
-      div.innerHTML = `<span class="burst">+--&gt; [AST PAYLOAD] 0x${raw.toString(16).padStart(16, "0").toUpperCase()} -&gt; "${text}"</span>`;
+      div.innerHTML = `<span class="burst">+--&gt; [BURST PAYLOAD] 0x${raw.toString(16).padStart(16, "0").toUpperCase()} -&gt; "${text}"</span>`;
       if (pendingPatchLine !== null && pendingPatchLine >= 1 && pendingPatchLine <= codeLines.length) {
         codeLines[pendingPatchLine - 1] = text;
         renderEditor(pendingPatchLine - 1);
@@ -109,7 +113,7 @@ ws.onmessage = (ev) => {
       const nua = Number((raw >> 28n) & 0xFFFFFn);
       const st  = Number((raw >> 60n) & 0xFn);
       const hex = "0x" + raw.toString(16).padStart(16, "0").toUpperCase();
-      div.innerHTML = `[#${String(count).padStart(3, "0")}] <span class="hex">${hex}</span> -&gt; [${DOMAINS[dom] || dom}] :: ${CONCEPTS[con] || "CONCEPT_#" + con} (Line/Nua:${nua}) =&gt; <b>${STATES[st] || st}</b>`;
+      div.innerHTML = `[#${String(count).padStart(3, "0")}] <span class="hex">${hex}</span> -&gt; [${DOMAINS[dom] || dom}] :: ${CONCEPTS[con] || "CONCEPT_#" + con} (Row/Line:${nua}) =&gt; <b>${STATES[st] || st}</b>`;
       if (st === 14) {
         expectBurst = true;
         if (dom === 200 && con === 4096) pendingPatchLine = nua;
