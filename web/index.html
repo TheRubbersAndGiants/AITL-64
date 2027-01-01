@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AITL-64 Live Binary Frontend Monitor</title>
+<style>
+  body { background: #0d1117; color: #c9d1d9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 24px; }
+  h1 { color: #58a6ff; font-size: 18px; }
+  .stats { display: flex; gap: 24px; background: #161b22; padding: 12px 16px; border-radius: 8px; border: 1px solid #30363d; margin-bottom: 16px; }
+  .stat span { color: #3fb950; font-weight: bold; }
+  #stream { background: #161b22; padding: 16px; border-radius: 8px; border: 1px solid #30363d; height: 65vh; overflow-y: auto; font-size: 13px; line-height: 1.6; }
+  .pkt { border-bottom: 1px solid #21262d; padding: 2px 0; }
+  .hex { color: #d2a8ff; }
+  .burst { color: #ffa657; margin-left: 16px; }
+</style>
+</head>
+<body>
+  <h1>AITL-64 Zero-Copy Binary WebSocket Stream (/aitl64_bus_v50)</h1>
+  <div class="stats">
+    <div class="stat">Packets Received: <span id="cnt">0</span></div>
+    <div class="stat">Wire Bytes: <span id="bytes">0 B</span></div>
+    <div class="stat">Decode Overhead: <span id="lat">~2 ns (DataView)</span></div>
+  </div>
+  <div id="stream"></div>
+<script>
+const DOMAINS = { 12: "SYS_ARCH", 45: "NEURAL_ENGINE", 78: "ASYNC_PIPELINE", 104: "CONSENSUS_SEC" };
+const CONCEPTS = { 1024: "KV_CACHE_COMPRESS", 8192: "ZERO_COPY_RING_BUS", 32010: "PRUNE_THINK_TOKENS", 51472: "FIX_CONCURRENCY_LEAK" };
+const STATES = { 1: "HYPOTHESIZE", 2: "VERIFY_PEER", 10: "AUTO_EXECUTE", 13: "LEARN_CONCEPT", 14: "CHAIN_BURST", 15: "COMMIT_FINAL" };
+
+let count = 0, totalBytes = 0, expectBurst = false;
+const streamEl = document.getElementById("stream");
+const ws = new WebSocket(`ws://${location.host}`);
+ws.binaryType = "arraybuffer";
+
+ws.onmessage = (ev) => {
+  const view = new DataView(ev.data);
+  totalBytes += ev.data.byteLength;
+  for (let off = 0; off < ev.data.byteLength; off += 8) {
+    const raw = view.getBigUint64(off, true);
+    const div = document.createElement("div");
+    div.className = "pkt";
+
+    if (expectBurst) {
+      const bytes = new Uint8Array(ev.data, off, 8);
+      const text = new TextDecoder().decode(bytes).replace(/\0/g, "");
+      div.innerHTML = `<span class="burst">+--&gt; [ATOMIC BURST] 0x${raw.toString(16).padStart(16, "0").toUpperCase()} -&gt; "${text}"</span>`;
+      expectBurst = false;
+    } else {
+      count++;
+      const dom = Number((raw >> 0n) & 0xFFFn);
+      const con = Number((raw >> 12n) & 0xFFFFn);
+      const nua = Number((raw >> 28n) & 0xFFFFFn);
+      const ref = Number((raw >> 48n) & 0xFFFn);
+      const st  = Number((raw >> 60n) & 0xFn);
+      const hex = "0x" + raw.toString(16).padStart(16, "0").toUpperCase();
+      div.innerHTML = `[#${String(count).padStart(4, "0")}] <span class="hex">${hex}</span> -&gt; [${DOMAINS[dom] || dom}] :: ${CONCEPTS[con] || "CONCEPT_#" + con} | Nuance:${nua} (Ref:#${ref}) =&gt; <b>${STATES[st] || st}</b>`;
+      if (st === 14) expectBurst = true;
+    }
+    streamEl.prepend(div);
+    if (streamEl.children.length > 150) streamEl.lastChild.remove();
+  }
+  document.getElementById("cnt").textContent = count;
+  document.getElementById("bytes").textContent = totalBytes + " B";
+};
+</script>
+</body>
+</html>
+
