@@ -1,5 +1,5 @@
 
-import { ThoughtBus } from "../js/aitl64.mjs";
+import { ThoughtBus, decode } from "../js/aitl64.mjs";
 import { readFileSync } from "node:fs";
 
 const bus = new ThoughtBus();
@@ -12,7 +12,7 @@ const server = Bun.serve({
     const url = new URL(req.url);
     if (url.pathname.startsWith("/vocab/")) {
       const id = Number(url.pathname.split("/")[2]);
-      const label = bus.lookupConcept(id);
+      const label = Number.isFinite(id) ? bus.lookupConcept(id) : null;
       return Response.json({ id, label });
     }
     if (srv.upgrade(req)) return;
@@ -22,16 +22,15 @@ const server = Bun.serve({
     open(ws) { clients.add(ws); },
     close(ws) { clients.delete(ws); },
     message(ws, msg) {
-      // Bi-directional steering: Browser sends raw 8-byte ArrayBuffer -> pushed directly to /aitl64_bus_v50!
-      if (msg instanceof Uint8Array && msg.byteLength >= 8) {
-        const view = new DataView(msg.buffer, msg.byteOffset, 8);
-        const raw = view.getBigUint64(0, true);
-        const dom = Number((raw >> 0n) & 0xFFFn);
-        const con = Number((raw >> 12n) & 0xFFFFn);
-        const nua = Number((raw >> 28n) & 0xFFFFFn);
-        const ref = Number((raw >> 48n) & 0xFFFn);
-        const st  = Number((raw >> 60n) & 0xFn);
-        bus.publish(dom, con, nua, ref, st);
+      if (msg instanceof Uint8Array && msg.byteLength === 8) {
+        const raw = new DataView(msg.buffer, msg.byteOffset, 8).getBigUint64(0, true);
+        const d = decode(raw);
+        bus.publish(d.domain, d.concept, d.nuance, d.parent, d.state);
+      } else if (msg instanceof Uint8Array && msg.byteLength === 16) {
+        const dv = new DataView(msg.buffer, msg.byteOffset, 16);
+        const d = decode(dv.getBigUint64(0, true));
+        const text = new TextDecoder().decode(new Uint8Array(msg.buffer, msg.byteOffset + 8, 8)).replace(/\0/g, "");
+        bus.publishBurst(d.domain, d.concept, d.nuance, d.parent, text);
       }
     }
   }
@@ -45,5 +44,5 @@ setInterval(() => {
   for (const ws of clients) ws.send(rawBuf);
 }, 4);
 
-console.log(`AITL-64 Bi-Directional + Acoustic/Optical Transceiver UI: http://localhost:${server.port}`);
+console.log(`AITL-64 Live Code-Patch & Binary WebSocket UI running at http://localhost:${server.port}`);
 

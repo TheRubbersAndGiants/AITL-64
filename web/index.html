@@ -3,149 +3,86 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>AITL-64 Live Optical & Acoustic Modem UI</title>
+<title>AITL-64 Live AI Code-Patch & Binary Action Streamer</title>
 <style>
   body { background: #0d1117; color: #c9d1d9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 20px; }
   h1 { color: #58a6ff; font-size: 18px; margin-bottom: 12px; }
-  .top { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-  .card { background: #161b22; padding: 12px 16px; border-radius: 8px; border: 1px solid #30363d; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: #161b22; padding: 14px 16px; border-radius: 8px; border: 1px solid #30363d; }
   .stat span { color: #3fb950; font-weight: bold; }
-  button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: inherit; margin-right: 6px; }
+  button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: inherit; margin: 4px 4px 0 0; }
   button:hover { border-color: #58a6ff; color: #fff; }
-  button.active { background: #1f6feb; border-color: #58a6ff; color: #fff; }
-  #stream { background: #161b22; padding: 14px; border-radius: 8px; border: 1px solid #30363d; height: 55vh; overflow-y: auto; font-size: 13px; line-height: 1.6; }
-  .pkt { border-bottom: 1px solid #21262d; padding: 2px 0; }
+  #editor { background: #010409; padding: 14px; border-radius: 6px; border: 1px solid #30363d; font-size: 13px; line-height: 1.7; min-height: 240px; }
+  .code-line { display: flex; gap: 12px; padding: 1px 6px; border-radius: 4px; }
+  .line-num { color: #484f58; user-select: none; width: 24px; text-align: right; }
+  .patched { background: rgba(63, 185, 80, 0.22); border-left: 3px solid #3fb950; transition: background 0.4s; }
+  #stream { height: 52vh; overflow-y: auto; font-size: 12px; line-height: 1.6; }
+  .pkt { border-bottom: 1px solid #21262d; padding: 3px 0; }
   .hex { color: #d2a8ff; }
-  .burst { color: #ffa657; margin-left: 16px; }
-  canvas { border: 1px solid #30363d; border-radius: 4px; background: #010409; display: block; margin-top: 6px; }
+  .burst { color: #ffa657; margin-left: 14px; }
 </style>
 </head>
 <body>
-  <h1>AITL-64 Bi-Directional Stream + Optical Matrix & Dial-Up FSK Modem</h1>
-  <div class="top">
-    <div class="card">
-      <div class="stat">Packets: <span id="cnt">0</span> | Wire: <span id="bytes">0 B</span></div>
-      <div style="margin-top: 10px;">
-        <strong>Steer AI (TX 8B):</strong>
-        <button onclick="sendSteer(12, 8192, 512, 1)">HYPOTHESIZE (0x1)</button>
-        <button onclick="sendSteer(12, 8192, 512, 2)">VERIFY (0x2)</button>
-        <button onclick="sendSteer(12, 8192, 512, 10)">AUTO_EXEC (0xA)</button>
-        <button onclick="sendSteer(104, 32010, 888, 15)">COMMIT (0xF)</button>
-      </div>
-      <div style="margin-top: 10px;">
-        <strong>Modem Audio:</strong>
-        <button id="audioBtn" onclick="toggleAudio()">Enable 56k FSK Chirps</button>
-      </div>
+  <h1>AITL-64 Live AI Code-Patch & Binary Action Streamer (8-Byte AST Registers)</h1>
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="stat">
+      Registers: <span id="cnt">0</span> | Wire Bytes: <span id="bytes">0 B</span> | Savings vs Full-File Rewrite: <span id="saved">0%</span>
     </div>
-    <div class="card">
-      <div style="font-size: 12px; color: #8b949e;">64-Bit Optical Grid (8x8)</div>
-      <canvas id="optical" width="96" height="96"></canvas>
+    <div style="margin-top: 8px;">
+      <strong>Simulate AI Surgical Code Patch (16B total vs ~280B full file):</strong>
+      <button onclick="sendCodePatch(2, 'const n = 64')">Patch Line 2 (64-bit)</button>
+      <button onclick="sendCodePatch(4, 'return x * 8')">Patch Line 4 (8x Speed)</button>
+      <button onclick="sendCodePatch(6, '// AMX OK!')">Patch Line 6 (Comment)</button>
     </div>
   </div>
-  <div id="stream"></div>
+
+  <div class="grid">
+    <div class="card">
+      <div style="color: #8b949e; font-size: 12px; margin-bottom: 8px;">LIVE TARGET FILE (Patched in-place via 8-Byte AST Registers)</div>
+      <div id="editor"></div>
+    </div>
+    <div class="card">
+      <div style="color: #8b949e; font-size: 12px; margin-bottom: 8px;">BINARY WEBSOCKET WIRE STREAM (/aitl64_bus_v50)</div>
+      <div id="stream"></div>
+    </div>
+  </div>
 
 <script>
-const DOMAINS = { 12: "SYS_ARCH", 45: "NEURAL_ENGINE", 78: "ASYNC_PIPELINE", 104: "CONSENSUS_SEC" };
-const CONCEPTS = { 1024: "KV_CACHE_COMPRESS", 8192: "ZERO_COPY_RING_BUS", 32010: "PRUNE_THINK_TOKENS", 51472: "FIX_CONCURRENCY_LEAK" };
+const DOMAINS = { 12: "SYS_ARCH", 45: "NEURAL_ENGINE", 78: "ASYNC_PIPELINE", 104: "CONSENSUS_SEC", 200: "CODE_AST" };
+const CONCEPTS = { 1024: "KV_CACHE_COMPRESS", 4096: "PATCH_LINE", 8192: "ZERO_COPY_RING_BUS", 32010: "PRUNE_THINK_TOKENS", 51472: "FIX_CONCURRENCY_LEAK" };
 const STATES = { 1: "HYPOTHESIZE", 2: "VERIFY_PEER", 10: "AUTO_EXECUTE", 13: "LEARN_CONCEPT", 14: "CHAIN_BURST", 15: "COMMIT_FINAL" };
-const vocabCache = new Map();
 
-let count = 0, totalBytes = 0, expectBurst = false, audioCtx = null, audioOn = false;
-const fskQueue = [];
-let fskPlaying = false;
+const codeLines = [
+  "// target_kernel.js (280 bytes)",
+  "const n = 32;",
+  "function compute(x) {",
+  "  return x + 1;",
+  "}",
+  "// awaiting AI patch..."
+];
 
+let count = 0, totalBytes = 0, pendingPatchLine = null, expectBurst = false;
+const editorEl = document.getElementById("editor");
 const streamEl = document.getElementById("stream");
-const ctx2d = document.getElementById("optical").getContext("2d");
 const ws = new WebSocket(`ws://${location.host}`);
 ws.binaryType = "arraybuffer";
 
-function toggleAudio() {
-  audioOn = !audioOn;
-  if (audioOn && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioOn && audioCtx.state === "suspended") audioCtx.resume();
-  const btn = document.getElementById("audioBtn");
-  btn.textContent = audioOn ? "FSK Modem: ON" : "Enable 56k FSK Chirps";
-  btn.classList.toggle("active", audioOn);
+function renderEditor(highlightIdx = -1) {
+  editorEl.innerHTML = codeLines.map((line, i) =>
+    `<div class="code-line ${i === highlightIdx ? "patched" : ""}"><span class="line-num">${i + 1}</span><span>${line.replace(/</g, "&lt;")}</span></div>`
+  ).join("");
 }
+renderEditor();
 
-function triggerTouch(execState) {
-  if (navigator.vibrate) {
-    if (execState === 0xF) navigator.vibrate([35, 25, 60]);
-    else if (execState === 0xD) navigator.vibrate([20, 20, 20]);
-    else navigator.vibrate(15);
-  }
-}
-
-function chirpFSK(raw64) {
-  if (!audioOn || !audioCtx) return;
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  if (fskQueue.length < 16) fskQueue.push(raw64);
-  if (!fskPlaying) drainFSK();
-}
-
-function drainFSK() {
-  if (!audioOn || !audioCtx || fskQueue.length === 0) { fskPlaying = false; return; }
-  fskPlaying = true;
-  const raw64 = fskQueue.shift();
-  const now = audioCtx.currentTime;
-  const symDur = 0.022;
-  const totalDur = symDur * 8;
-
-  const osc1 = audioCtx.createOscillator();
-  const osc2 = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc1.type = "sine";
-  osc2.type = "triangle";
-
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(0.06, now + 0.008);
-  gain.gain.setValueAtTime(0.06, now + totalDur - 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
-
-  for (let i = 0; i < 8; i++) {
-    const byteVal = Number((raw64 >> BigInt(i * 8)) & 0xFFn);
-    const f1 = 1400 + ((byteVal & 0x0F) / 15) * 1100;
-    const f2 = 2100 + (((byteVal >> 4) & 0x0F) / 15) * 900;
-    osc1.frequency.setValueAtTime(f1, now + i * symDur);
-    osc2.frequency.setValueAtTime(f2, now + i * symDur);
-  }
-
-  osc1.connect(gain);
-  osc2.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc1.start(now);
-  osc2.start(now);
-  osc1.stop(now + totalDur);
-  osc2.stop(now + totalDur);
-  osc1.onended = () => drainFSK();
-}
-
-function drawOptical64(raw64) {
-  for (let bit = 0; bit < 64; bit++) {
-    const on = ((raw64 >> BigInt(bit)) & 1n) === 1n;
-    const x = (bit % 8) * 12;
-    const y = Math.floor(bit / 8) * 12;
-    ctx2d.fillStyle = on ? (bit >= 60 ? "#ffa657" : "#3fb950") : "#161b22";
-    ctx2d.fillRect(x + 1, y + 1, 10, 10);
-  }
-}
-
-function sendSteer(dom, con, nua, st) {
-  const pkt = (BigInt(dom & 0xFFF) << 0n) | (BigInt(con & 0xFFFF) << 12n) | (BigInt(nua & 0xFFFFF) << 28n) | (BigInt(st & 0xF) << 60n);
-  const buf = new ArrayBuffer(8);
-  new DataView(buf).setBigUint64(0, pkt, true);
-  ws.send(buf);
-}
-
-async function resolveConcept(conId, elSpan) {
-  if (CONCEPTS[conId]) { elSpan.textContent = CONCEPTS[conId]; return; }
-  if (vocabCache.has(conId)) { elSpan.textContent = vocabCache.get(conId); return; }
-  try {
-    const res = await fetch(`/vocab/${conId}`).then(r => r.json());
-    const label = res.label ? `${res.label} (#${conId})` : `CONCEPT_#${conId}`;
-    vocabCache.set(conId, label);
-    elSpan.textContent = label;
-  } catch { elSpan.textContent = `CONCEPT_#${conId}`; }
+function sendCodePatch(lineNum, snippet8) {
+  const hdr = (200n << 0n) | (4096n << 12n) | (BigInt(lineNum & 0xFFFFF) << 28n) | (14n << 60n);
+  const enc = new TextEncoder().encode(snippet8.padEnd(8, "\0").slice(0, 8));
+  const pay = new DataView(enc.buffer).getBigUint64(0, true);
+  const out = new ArrayBuffer(16);
+  const dv = new DataView(out);
+  dv.setBigUint64(0, hdr, true);
+  dv.setBigUint64(8, pay, true);
+  ws.send(out);
 }
 
 ws.onmessage = (ev) => {
@@ -153,33 +90,39 @@ ws.onmessage = (ev) => {
   totalBytes += ev.data.byteLength;
   for (let off = 0; off < ev.data.byteLength; off += 8) {
     const raw = view.getBigUint64(off, true);
-    drawOptical64(raw);
-    chirpFSK(raw);
-    triggerTouch(Number((raw >> 60n) & 0xFn));
-
     const div = document.createElement("div");
     div.className = "pkt";
+
     if (expectBurst) {
       const text = new TextDecoder().decode(new Uint8Array(ev.data, off, 8)).replace(/\0/g, "");
-      div.innerHTML = `<span class="burst">+--&gt; [ATOMIC BURST] 0x${raw.toString(16).padStart(16, "0").toUpperCase()} -&gt; "${text}"</span>`;
+      div.innerHTML = `<span class="burst">+--&gt; [AST PAYLOAD] 0x${raw.toString(16).padStart(16, "0").toUpperCase()} -&gt; "${text}"</span>`;
+      if (pendingPatchLine !== null && pendingPatchLine >= 1 && pendingPatchLine <= codeLines.length) {
+        codeLines[pendingPatchLine - 1] = text;
+        renderEditor(pendingPatchLine - 1);
+      }
+      pendingPatchLine = null;
       expectBurst = false;
     } else {
       count++;
       const dom = Number((raw >> 0n) & 0xFFFn);
       const con = Number((raw >> 12n) & 0xFFFFn);
       const nua = Number((raw >> 28n) & 0xFFFFFn);
-      const ref = Number((raw >> 48n) & 0xFFFn);
       const st  = Number((raw >> 60n) & 0xFn);
       const hex = "0x" + raw.toString(16).padStart(16, "0").toUpperCase();
-      div.innerHTML = `[#${String(count).padStart(4, "0")}] <span class="hex">${hex}</span> -&gt; [${DOMAINS[dom] || dom}] :: <span class="c-lbl">CONCEPT_#${con}</span> | Nuance:${nua} (Ref:#${ref}) =&gt; <b>${STATES[st] || st}</b>`;
-      resolveConcept(con, div.querySelector(".c-lbl"));
-      if (st === 14) expectBurst = true;
+      div.innerHTML = `[#${String(count).padStart(3, "0")}] <span class="hex">${hex}</span> -&gt; [${DOMAINS[dom] || dom}] :: ${CONCEPTS[con] || "CONCEPT_#" + con} (Line/Nua:${nua}) =&gt; <b>${STATES[st] || st}</b>`;
+      if (st === 14) {
+        expectBurst = true;
+        if (dom === 200 && con === 4096) pendingPatchLine = nua;
+      }
     }
     streamEl.prepend(div);
-    if (streamEl.children.length > 150) streamEl.lastChild.remove();
+    if (streamEl.children.length > 100) streamEl.lastChild.remove();
   }
   document.getElementById("cnt").textContent = count;
   document.getElementById("bytes").textContent = totalBytes + " B";
+  const fullRewriteBytes = count * 280;
+  const pct = fullRewriteBytes > 0 ? Math.max(0, (1 - totalBytes / fullRewriteBytes) * 100).toFixed(1) : "0";
+  document.getElementById("saved").textContent = pct + "%";
 };
 </script>
 </body>
