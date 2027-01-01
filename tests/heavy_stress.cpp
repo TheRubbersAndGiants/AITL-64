@@ -83,11 +83,11 @@ int main() {
     std::atomic<uint64_t> bad_pkts{0};
 
     std::vector<uint64_t> cursors(4);
-    for (int r = 0; r < n_workers; ++r) cursors[r] = aitl_shm_subscribe();
+    for (size_t r = 0; r < cursors.size(); ++r) cursors[r] = aitl_shm_subscribe();
 
     auto t_mpmc0 = Clock::now();
     std::vector<std::thread> readers;
-    for (int r = 0; r < n_workers; ++r) {
+    for (size_t r = 0; r < cursors.size(); ++r) {
         readers.emplace_back([&, r]() {
             uint64_t buf[256];
             uint64_t local_rx = 0;
