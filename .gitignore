@@ -7,3 +7,4 @@ __pycache__/
 *.aitl
 .DS_Store
 
+rust/target/

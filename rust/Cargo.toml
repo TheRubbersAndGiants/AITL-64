@@ -1,0 +1,10 @@
+
+[package]
+name = "aitl64"
+version = "0.5.5"
+edition = "2021"
+description = "Safe Rust bindings for the AITL-64 silicon-native 64-bit AI thought protocol"
+license = "MIT"
+
+[dependencies]
+
