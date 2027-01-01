@@ -54,6 +54,8 @@ const CONCEPTS = {
   3001: "SQL_SELECT", 3002: "SQL_INSERT", 3003: "SQL_UPDATE", 3004: "SQL_DELETE", 3005: "SQL_CREATE_INDEX",
   4096: "PATCH_LINE", 8192: "ZERO_COPY_RING_BUS", 32010: "PRUNE_THINK_TOKENS", 51472: "FIX_CONCURRENCY_LEAK"
 };
+const vocabCache = new Map();
+async function resolveConcept(id, el) { if (CONCEPTS[id]) { el.textContent = CONCEPTS[id]; return; } if (vocabCache.has(id)) { el.textContent = vocabCache.get(id); return; } try { const r = await fetch(`/vocab/${id}`).then(x => x.json()); const lbl = r.label ? `${r.label} (#${id})` : `CONCEPT_#${id}`; vocabCache.set(id, lbl); el.textContent = lbl; } catch {} }
 const STATES = { 1: "HYPOTHESIZE", 2: "VERIFY_PEER", 10: "AUTO_EXECUTE", 13: "LEARN_CONCEPT", 14: "CHAIN_BURST", 15: "COMMIT_FINAL" };
 
 const codeLines = [
