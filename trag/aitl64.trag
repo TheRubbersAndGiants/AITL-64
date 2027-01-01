@@ -40,7 +40,7 @@ export class TRAGThoughtBus {
 
   constructor() {
     jscode {
-      const mod = await import("../js/aitl64.mjs");
+      const mod = await import(process.cwd() + "/js/aitl64.mjs");
       this._inner = new mod.ThoughtBus();
     }
   }
