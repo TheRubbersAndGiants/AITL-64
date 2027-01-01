@@ -1,5 +1,6 @@
 
 import Foundation
+import AppKit
 import Darwin
 
 public struct DecodedThought: Sendable {
@@ -135,4 +136,8 @@ public final class AITL64Bus {
         return found ? String(cString: buf) : nil
     }
 }
-
+    public static func triggerHaptic(execState: UInt8) {
+        let pattern: NSHapticFeedbackManager.FeedbackPattern = (execState == 0xF) ? .levelChange : .generic
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
+    }
+}
