@@ -98,7 +98,21 @@ static inline float fast_dot(const float* __restrict a, const float* __restrict 
 }
 
 // Vectorized Batch Row Normalization using Apple Accelerate vvrsqrtf
-static inline void normalize_batch_rows(float* mat, size_t B, size_t dim, float* scratch_norms) noexcept {
+static inline void normalize_batch_rows(float* mat, size_t B, size_t dim, float* scratch_norms, uint8_t* valid_flags = nullptr) noexcept {
+    if (valid_flags) {
+        for (size_t b = 0; b < B; ++b) {
+            float* row = mat + b * dim;
+            float sum_sq = 0.0f;
+            bool ok = true;
+            for (size_t c = 0; c < dim; ++c) {
+                float v = row[c];
+                if (!std::isfinite(v)) { ok = false; break; }
+                sum_sq += v * v;
+            }
+            valid_flags[b] = (ok && sum_sq > 1e-12f) ? 1 : 0;
+            if (!valid_flags[b]) std::memset(row, 0, dim * sizeof(float));
+        }
+    }
 #if defined(__APPLE__)
     for (size_t b = 0; b < B; ++b) {
         vDSP_svesq(mat + b * dim, 1, &scratch_norms[b], dim);
@@ -171,6 +185,11 @@ static inline size_t row_argmax(const float* row, size_t len) noexcept {
 }
 
 extern "C" {
+
+void aitl_shm_reset() {
+    shm_unlink(SHM_NAME);
+    g_shm = nullptr;
+}
 
 bool aitl_shm_init() {
     int fd = shm_open(SHM_NAME, O_CREAT | O_RDWR, 0666);
@@ -355,8 +374,10 @@ t_scratch.ensure(B, max_floats);
 
 float* res = t_scratch.norm_batch;
 float* sc  = t_scratch.scores;
-std::memcpy(res, batch_vecs, B * dim * sizeof(float));
-normalize_batch_rows(res, B, dim, t_scratch.norms);
+alignas(64) uint8_t valid_stack[1024];
+    uint8_t* valid = (B <= 1024) ? valid_stack : new uint8_t[B];
+    std::memcpy(res, batch_vecs, B * dim * sizeof(float));
+    normalize_batch_rows(res, B, dim, t_scratch.norms, valid);
 
 batch_mat_mul(res, B, dim, g_dom, sc);
 for (size_t b = 0; b < B; ++b) {
@@ -377,8 +398,10 @@ normalize_batch_rows(res, B, dim, t_scratch.norms);
 batch_mat_mul(res, B, dim, g_nua, sc);
 for (size_t b = 0; b < B; ++b) {
 size_t idx = row_argmax(sc + b * g_nua.rows, g_nua.rows);
-out_pkts[b] = encode(t_scratch.dom_ids[b], t_scratch.con_ids[b], g_nua.ids[idx], static_cast<uint16_t>(b & 0xFFF), 0xF);
-}
+uint8_t state = valid[b] ? 0xF : 0x0;
+        out_pkts[b] = encode(t_scratch.dom_ids[b], t_scratch.con_ids[b], g_nua.ids[idx], static_cast<uint16_t>(b & 0xFFF), state);
+    }
+    if (B > 1024) delete[] valid;
 }
 
 // Fused Quantize + Shared-Memory Publish (Zero Python FFI loop overhead)
