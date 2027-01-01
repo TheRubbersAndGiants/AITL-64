@@ -68,6 +68,7 @@ static inline void cpu_relax() noexcept {
 }
 
 static inline uint64_t fnv1a_64(const char* str) noexcept {
+    if (!str) return 0;
     uint64_t h = 14695981039346656037ULL;
     while (*str) {
         h ^= static_cast<uint8_t>(*str++);
@@ -290,7 +291,7 @@ size_t aitl_shm_poll_batch(uint64_t* local_cursor, ThoughtPacket* out_buf, size_
 }
 
 uint16_t aitl_shm_mint_shared_concept(const char* label, const float* optional_vec) {
-    if (!g_shm) return 0;
+    if (!g_shm || !label || !label[0]) return 0;
     uint64_t h = fnv1a_64(label);
     size_t idx = h & (MAX_DYN_VOCAB - 1);
     for (size_t probe = 0; probe < MAX_DYN_VOCAB; ++probe) {
@@ -315,7 +316,7 @@ return 0;
 }
 
 bool aitl_shm_lookup_shared_concept(uint16_t id, char* out_buf54) {
-if (!g_shm || id < 20000 || id >= 20000 + MAX_DYN_VOCAB) return false;
+    if (!g_shm || !out_buf54 || id < 20000 || id >= 20000 + MAX_DYN_VOCAB) return false;
 SharedVocabSlot& entry = g_shm->dyn_vocab[id - 20000];
 if (entry.hash.load(std::memory_order_acquire) == 0) return false;
 std::memcpy(out_buf54, entry.label, 54);
@@ -348,26 +349,39 @@ return true;
 }
 
 bool aitl_load_snapshot(const char* path) {
-FILE* f = std::fopen(path, "rb");
-if (!f) return false;
-uint64_t hdr[4];
-if (std::fread(hdr, sizeof(uint64_t), 4, f) != 4) { std::fclose(f); return false; }
-size_t dim = hdr[0];
-CodebookMatrix* cbs[3] = {&g_dom, &g_con, &g_nua};
-size_t caps[3] = {4096, 65536, 16384};
-for (int i = 0; i < 3; ++i) {
-size_t rows = hdr[i + 1];
-alloc_cb(*cbs[i], caps[i], dim);
-cbs[i]->rows = rows;
-std::fread(cbs[i]->ids, sizeof(uint32_t), rows, f);
-std::fread(cbs[i]->mat, sizeof(float), rows * dim, f);
-}
-std::fclose(f);
-return true;
+    if (!path) return false;
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return false;
+    uint64_t hdr[4]{};
+    if (std::fread(hdr, sizeof(uint64_t), 4, f) != 4) { std::fclose(f); return false; }
+    size_t dim = hdr[0];
+    if (dim == 0 || dim > 16384) { std::fclose(f); return false; }
+    CodebookMatrix* cbs[3] = {&g_dom, &g_con, &g_nua};
+    size_t caps[3] = {4096, 65536, 16384};
+    for (int i = 0; i < 3; ++i) {
+        size_t rows = hdr[i + 1];
+        if (rows == 0 || rows > caps[i]) { std::fclose(f); return false; }
+        alloc_cb(*cbs[i], caps[i], dim);
+        if (!cbs[i]->ids || !cbs[i]->mat) { std::fclose(f); return false; }
+        cbs[i]->rows = rows;
+        if (std::fread(cbs[i]->ids, sizeof(uint32_t), rows, f) != rows ||
+            std::fread(cbs[i]->mat, sizeof(float), rows * dim, f) != rows * dim) {
+            cbs[i]->rows = 0;
+            std::fclose(f);
+            return false;
+        }
+    }
+    std::fclose(f);
+    return true;
 }
 
 void aitl_quantize_batch_sgemm(const float* batch_vecs, size_t B, ThoughtPacket* out_pkts) {
-const size_t dim = g_dom.dim;
+    if (!batch_vecs || !out_pkts || B == 0) return;
+    if (!g_dom.mat || !g_con.mat || !g_nua.mat || g_dom.rows == 0 || g_con.rows == 0 || g_nua.rows == 0 || g_dom.dim == 0) {
+        std::memset(out_pkts, 0, B * sizeof(ThoughtPacket));
+        return;
+    }
+    const size_t dim = g_dom.dim;
 const size_t max_rows = (g_con.rows > g_nua.rows) ? g_con.rows : ((g_dom.rows > g_nua.rows) ? g_dom.rows : g_nua.rows);
 const size_t max_floats = (B * dim > B * max_rows) ? (B * dim) : (B * max_rows);
 t_scratch.ensure(B, max_floats);
