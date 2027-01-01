@@ -69,6 +69,8 @@ static inline void cpu_relax() noexcept {
 #endif
 }
 
+constexpr uint64_t VOCAB_COMMIT_BIT = 0x8000000000000000ULL;
+
 static inline uint64_t fnv1a_64(const char* str) noexcept {
     if (!str) return 0;
     uint64_t h = 14695981039346656037ULL;
@@ -76,6 +78,7 @@ static inline uint64_t fnv1a_64(const char* str) noexcept {
         h ^= static_cast<uint8_t>(*str++);
         h *= 1099511628211ULL;
     }
+    h &= ~VOCAB_COMMIT_BIT;
     return h == 0 ? 1 : h;
 }
 
@@ -292,34 +295,46 @@ size_t aitl_shm_poll_batch(uint64_t* local_cursor, ThoughtPacket* out_buf, size_
 uint16_t aitl_shm_mint_shared_concept(const char* label, const float* optional_vec) {
     if (!g_shm || !label || !label[0]) return 0;
     uint64_t h = fnv1a_64(label);
+    uint64_t committed_h = h | VOCAB_COMMIT_BIT;
     size_t idx = h & (MAX_DYN_VOCAB - 1);
     for (size_t probe = 0; probe < MAX_DYN_VOCAB; ++probe) {
         size_t slot_idx = (idx + probe) & (MAX_DYN_VOCAB - 1);
         SharedVocabSlot& entry = g_shm->dyn_vocab[slot_idx];
         uint64_t existing = entry.hash.load(std::memory_order_acquire);
-        if (existing == h) return entry.id;
+        if ((existing & ~VOCAB_COMMIT_BIT) == h) {
+            while ((entry.hash.load(std::memory_order_acquire) & VOCAB_COMMIT_BIT) == 0) cpu_relax();
+            if (std::strncmp(entry.label, label, 53) == 0) return entry.id;
+            continue;
+        }
         if (existing == 0) {
             uint64_t expected = 0;
             if (entry.hash.compare_exchange_strong(expected, h, std::memory_order_acq_rel)) {
                 uint16_t assigned_id = static_cast<uint16_t>(20000 + slot_idx);
                 entry.id = assigned_id;
                 std::strncpy(entry.label, label, 53);
-                entry.label[53] = '\0';
-if (optional_vec && g_con.mat) append_cb(g_con, assigned_id, optional_vec);
-return assigned_id;
-}
-if (entry.hash.load(std::memory_order_acquire) == h) return entry.id;
-}
-}
-return 0;
+                entry.label[53] = 0;
+                if (optional_vec && g_con.mat) append_cb(g_con, assigned_id, optional_vec);
+                entry.hash.store(committed_h, std::memory_order_release);
+                return assigned_id;
+            }
+            existing = entry.hash.load(std::memory_order_acquire);
+            if ((existing & ~VOCAB_COMMIT_BIT) == h) {
+                while ((entry.hash.load(std::memory_order_acquire) & VOCAB_COMMIT_BIT) == 0) cpu_relax();
+                if (std::strncmp(entry.label, label, 53) == 0) return entry.id;
+            }
+        }
+    }
+    return 0;
 }
 
 bool aitl_shm_lookup_shared_concept(uint16_t id, char* out_buf54) {
-if (!g_shm || !out_buf54 || id < 20000 || id >= 20000 + MAX_DYN_VOCAB) return false;
-SharedVocabSlot& entry = g_shm->dyn_vocab[id - 20000];
-if (entry.hash.load(std::memory_order_acquire) == 0) return false;
-std::memcpy(out_buf54, entry.label, 54);
-return true;
+    if (!g_shm || !out_buf54 || id < 20000 || id >= 20000 + MAX_DYN_VOCAB) return false;
+    SharedVocabSlot& entry = g_shm->dyn_vocab[id - 20000];
+    uint64_t h = entry.hash.load(std::memory_order_acquire);
+    if (h == 0) return false;
+    while ((entry.hash.load(std::memory_order_acquire) & VOCAB_COMMIT_BIT) == 0) cpu_relax();
+    std::memcpy(out_buf54, entry.label, 54);
+    return true;
 }
 
 void aitl_load_codebooks(
