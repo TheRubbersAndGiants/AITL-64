@@ -1,0 +1,45 @@
+.
+├── build
+├── CMakeLists.txt
+├── codebook_v2.aitl
+├── examples
+│   ├── agent_stream.py
+│   ├── ai_code_collab.py
+│   ├── freeform_ai_chat.py
+│   ├── live_monitor.py
+│   └── sql_agent.py
+├── include
+│   └── aitl64.hpp
+├── js
+│   └── aitl64.mjs
+├── libaitl64.dylib
+├── LICENSE
+├── python
+│   ├── __pycache__
+│   │   └── aitl64.cpython-315.pyc
+│   ├── aitl64_v2_bench.py
+│   └── aitl64.py
+├── README.md
+├── rust
+│   ├── build.rs
+│   ├── Cargo.toml
+│   ├── examples
+│   │   └── rust_demo.rs
+│   └── src
+│       └── lib.rs
+├── src
+│   └── aitl64_core.cpp
+├── swift
+│   ├── AITL64.swift
+│   └── DemoMonitor.swift
+├── tests
+│   ├── heavy_stress.cpp
+│   └── test_suite.cpp
+├── trag
+│   ├── aitl64.trag
+│   └── demo.tgs
+└── web
+    ├── index.html
+    └── server.mjs
+
+15 directories, 28 files
